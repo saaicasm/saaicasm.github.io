@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evaluation of an NL-to-SQL agent · Sairaj Jadhav</title>
+<meta name="description" content="Should an NL-to-SQL agent's verifier see the agent's restatement, the request as typed, or both? A comparison on planted errors and holdout questions.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="../../img/favicon.png">
+<script>
+(function () {
+  var t = null;
+  try { t = localStorage.getItem('theme'); } catch (e) {}
+  if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', t);
+})();
+</script>
+<link rel="stylesheet" href="../../css/base.css">
+<style>
+:root{
+  --d-line:#8f8c80;
+  --d-soft:#f3f1ec;
+  --d-soft-line:#d6d3cb;
+  --d-llm:#1f1f1f;
+  --d-on-llm:#fbfaf7;
+  --d-on-llm-muted:#b9b6ad;
+  --d-llm-model:oklch(0.8 0.1 245);
+  --c-good:#e2f1dc;--c-good-line:#b9dbad;
+  --c-pat:oklch(0.94 0.03 245);--c-pat-line:oklch(0.82 0.06 245);
+  --c-amb:#fce8d5;--c-amb-line:#f0c7a2;
+  --c-risk:#f8e6e4;--c-risk-line:#e8b9b3;
+}
+[data-theme="dark"]{
+  --d-line:#77756d;
+  --d-soft:#232321;
+  --d-soft-line:#3a3935;
+  --d-llm:oklch(0.31 0.045 245);
+  --d-on-llm:#ecebe7;
+  --d-on-llm-muted:#a7b1bf;
+  --d-llm-model:oklch(0.84 0.1 245);
+  --c-good:#1e3020;--c-good-line:#3f6a3c;
+  --c-pat:oklch(0.3 0.05 245);--c-pat-line:oklch(0.46 0.08 245);
+  --c-amb:#382817;--c-amb-line:#7a5428;
+  --c-risk:#3a1e23;--c-risk-line:#7d3c48;
+}
+
+html{scroll-padding-top:24px}
+.page{max-width:1280px;margin:0 auto;padding:0 var(--gutter) 40px}
+
+.post-head{margin:clamp(48px,7vw,80px) 0 clamp(32px,5vw,48px);max-width:56rem}
+.back{font:400 15px/1 var(--sans);color:var(--muted)}
+.back:hover{color:var(--accent)}
+.kicker{display:flex;align-items:center;gap:14px;margin-top:28px;font:400 15px/1 var(--sans);color:var(--faint);font-style:italic}
+.tag{display:inline-block;padding:4px 0;width:84px;text-align:center;background:var(--accent);color:var(--on-accent);border-radius:3px;font:500 12px/1.2 var(--sans);font-style:normal}
+h1{margin:18px 0 0;font:300 clamp(34px,5vw,52px)/1.08 var(--sans);letter-spacing:-.01em;color:var(--text);text-wrap:balance}
+
+.post{display:grid;grid-template-columns:200px minmax(0,1fr);gap:clamp(32px,5vw,64px);align-items:start}
+.toc{position:sticky;top:24px;display:flex;flex-direction:column;gap:2px;font-weight:400}
+.toc .k{margin:0 0 8px;padding-left:12px;font:400 12px/1.3 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+.toc a{padding:5px 12px;border-left:2px solid var(--border);font-size:14px;line-height:1.4;color:var(--muted)}
+.toc a:hover{color:var(--accent);text-decoration:none}
+.toc a.on{color:var(--accent);border-left-color:var(--accent)}
+
+article{min-width:0;color:var(--body)}
+.sec{padding:0 0 12px}
+.sec>*:not(.fig){max-width:72ch}
+.sec+.sec{margin-top:56px}
+article h2{margin:0 0 16px;font:400 26px/1.2 var(--sans);color:var(--accent)}
+article h3{margin:28px 0 8px;font:500 19px/1.3 var(--sans);color:var(--text)}
+article p{margin:0 0 16px;text-wrap:pretty}
+article p em{color:var(--subtle)}
+article strong{color:var(--text);font-weight:500}
+article ul,article ol{margin:0 0 16px;padding-left:1.3em}
+article li{margin:0 0 6px}
+article code{font:14px var(--mono);background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:0 4px;overflow-wrap:anywhere}
+
+.tbl{overflow-x:auto;margin:20px 0 12px;background:var(--surface);border:1px solid var(--border);border-radius:6px}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.45;font-weight:400}
+th{text-align:left;font:400 12px/1.3 var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--faint);padding:12px 16px;border-bottom:1px solid var(--border);vertical-align:bottom}
+td{padding:11px 16px;border-bottom:1px solid var(--border-soft);vertical-align:top;color:var(--text);font-variant-numeric:tabular-nums}
+tbody tr:last-child td{border-bottom:0}
+
+.fig{margin:8px 0 16px;max-width:960px;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:20px 20px 4px}
+.fig .scroll{overflow-x:auto}
+.fig svg{display:block;width:100%;height:auto;min-width:760px}
+.fig figcaption{font-size:15px;line-height:1.55;color:var(--muted);padding:14px 2px 14px;border-top:1px solid var(--border-soft);margin-top:12px}
+.fig figcaption strong{font-weight:500;color:var(--text)}
+
+.turnmap .b-llm{fill:var(--d-llm)}
+.turnmap .b-code{fill:var(--surface);stroke:var(--d-line);stroke-width:1.2}
+.turnmap .b-soft{fill:var(--d-soft);stroke:var(--d-soft-line)}
+.turnmap .ln{fill:none;stroke:var(--d-line);stroke-width:1.4}
+.turnmap .ln.dash{stroke-dasharray:4 4}
+.turnmap .ah{fill:var(--d-line)}
+.turnmap text{font-family:var(--sans);fill:var(--body)}
+.turnmap .t-band{font:400 22px var(--sans);fill:var(--accent)}
+.turnmap .t-h{font-size:15.5px;font-weight:500;fill:var(--text)}
+.turnmap .t-b{font-size:13.5px;font-weight:400}
+.turnmap .t-s{font-size:12.5px;font-weight:400;fill:var(--faint)}
+.turnmap .t-m{font:12.5px var(--mono);fill:var(--text)}
+.turnmap .t-c{font:11px var(--mono);fill:var(--faint)}
+.turnmap .t-tag{font:400 10px var(--mono);letter-spacing:.08em;fill:var(--faint)}
+.turnmap .t-model{font:400 12px var(--mono);fill:var(--accent)}
+.turnmap .on-dark{fill:var(--d-on-llm)}
+.turnmap .t-c.on-dark,.turnmap .t-tag.on-dark{fill:var(--d-on-llm-muted)}
+.turnmap .t-model.on-dark{fill:var(--d-llm-model)}
+.turnmap .chip{stroke-width:1}
+.turnmap .chip.good{fill:var(--c-good);stroke:var(--c-good-line)}
+.turnmap .chip.pat{fill:var(--c-pat);stroke:var(--c-pat-line)}
+.turnmap .chip.amb{fill:var(--c-amb);stroke:var(--c-amb-line)}
+.turnmap .chip.risk{fill:var(--c-risk);stroke:var(--c-risk-line)}
+.turnmap .chip.neu{fill:var(--d-soft);stroke:var(--d-soft-line)}
+.turnmap .t-chip{font:400 11.5px var(--mono);fill:var(--text)}
+
+@media (max-width:900px){
+  .post{grid-template-columns:minmax(0,1fr);gap:28px}
+  .toc{position:static;flex-direction:row;flex-wrap:wrap;gap:6px 0}
+  .toc .k{width:100%;padding-left:0}
+  .toc a{border-left:0;border-bottom:2px solid var(--border);padding:4px 12px 6px 0;margin-right:12px}
+  .toc a.on{border-bottom-color:var(--accent)}
+}
+@media print{.topbar,.toc,.theme-toggle{display:none}.post{display:block}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="socials">
+      <a href="https://github.com/saaicasm" aria-label="GitHub" target="_blank" rel="noopener noreferrer"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3.997.96-.276 1.98-.414 3-.42 1.02.006 2.04.144 3 .42 2.28-1.319 3.285-.997 3.285-.997.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a>
+      <a href="https://www.linkedin.com/in/sairaj-jadhav-8a407717a/" aria-label="LinkedIn" target="_blank" rel="noopener noreferrer"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg></a>
+      <a href="https://x.com/xcodelego" aria-label="X" target="_blank" rel="noopener noreferrer"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z"/></svg></a>
+      <a href="mailto:sairaj.jadhav812@gmail.com" aria-label="Email"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m2 6 10 7 10-7"/></svg></a>
+    </div>
+    <nav class="nav">
+      <a href="../../index.html">about</a>
+      <a href="../../index.html#projects">projects</a>
+      <a href="../../index.html#writing" class="current">blog</a>
+      <a href="#" target="_blank" rel="noopener noreferrer">resume</a>
+      <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch to dark theme">
+        <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <div class="post-head">
+    <a class="back" href="../../index.html#writing">← all writing</a>
+    <div class="kicker"><span class="tag">NL2SQL</span>Aug 2026</div>
+    <h1>Evaluation of an NL-to-SQL agent</h1>
+  </div>
+  <div class="post">
+    <nav class="toc" aria-label="Sections"><p class="k">Sections</p><a href="#introduction">Introduction</a><a href="#how-the-agent-works">How the agent works</a><a href="#evaluation-design">Evaluation design</a><a href="#results">Results</a><a href="#discussion">Discussion</a><a href="#limitations">Limitations</a><a href="#conclusion">Conclusion</a></nav>
+    <article>
+<section class="sec" id="introduction"><h2>Introduction</h2>
+<p>An NL-to-SQL agent lets someone ask a question about a database in plain language. The agent turns the question into a SQL query, runs it, and uses the result to answer. One way to build this is to ask a language model to write the SQL directly. In that case, the model can't see the data, and SQL it writes freely would have to be inspected and limited after the fact.</p>
+<p>The agent loop uses tools to find the relevant tables and fields and match terms in the question to values stored in the database. The model then builds a query using a fixed intermediate representation (IR), a structured format with a limited set of query operations. The system validates the IR and compiles it to SQL using the same rules each time. The IR can express only read operations, and the compiled query runs with read-only database permissions. RAG and vector search are well-known alternatives, but they were not used here: they retrieve the items most similar to a question, while the proposed approach runs SQL that computes exact answers over every matching row.</p>
+<p>The agent study runs on AdventureWorks, Microsoft’s public sample database for a fictional bike company. It contains records on products, sales, customers, vendors, and production, and is loaded into Postgres for read-only access.</p>
+<p><a href="https://agent-soup-production.up.railway.app/" target="_blank" rel="noopener noreferrer">Try the live demo</a>. The Home tab introduces the agent. In Chat, ask a question and follow the trace to see how the agent builds and checks its query. Use the Data tab to browse the underlying tables and check the answer.</p>
+<p>Before it builds a query, the agent restates the request to make follow-ups and relative dates explicit. The system can validate and compile a query even when that restatement has lost part of the request. A verifier checks what the query does against what was asked. In the original design, it saw the agent’s restatement. If the same condition was missing from the restatement and the query, both could agree and the verifier could let the error through.</p>
+<p>Should the verifier see the agent’s restatement, the request as typed, or both?</p>
+<p>The study compared all three options on the same saved queries. Showing the verifier both versions of the request caught far more deliberately planted errors that appeared in both the restatement and the query. On queries from the two holdout rounds, it raised fewer objections to answers that passed grading and accepted the same total number of wrong answers as the original design.</p>
+</section>
+<section class="sec" id="how-the-agent-works"><h2>How the agent works</h2>
+<figure class="fig turnmap" id="figure-1">
+<div class="scroll"><svg viewBox="0 0 1000 1086" role="img" aria-label="One turn through the agent. Code builds the messages and calls the agent model, GPT-5.6 Luna, which picks tools and writes their arguments; code runs each tool. A final answer goes to the verifier: a read-back that never sees the question and a judge that sees the typed conversation and the restatement. The gate, which is code, picks the ending."><defs><marker id="tm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ah"/></marker></defs><rect x="20" y="12" width="22" height="16" rx="4" class="b-llm"/><text x="50" y="25" class="t-s" text-anchor="start">LLM call: a model decides</text><rect x="260" y="12" width="22" height="16" rx="4" class="b-code"/><text x="290" y="25" class="t-s" text-anchor="start">Code: same input, same output</text><text x="20" y="76" class="t-band" text-anchor="start">One turn through the agent</text><text x="20" y="98" class="t-s" text-anchor="start">Everything here happens while the person waits.</text><rect x="20" y="114" width="300" height="50" rx="10" class="b-soft"/><text x="34" y="139" class="t-h" text-anchor="start">The person&#x27;s question</text><text x="34" y="156" class="t-s" text-anchor="start">and the earlier turns of the conversation</text><path d="M130 164V180" class="ln" marker-end="url(#tm-arrow)"/><rect x="20" y="182" width="620" height="96" rx="10" class="b-code"/><text x="34" y="207" class="t-h" text-anchor="start">Agent loop</text><text x="628" y="205" class="t-tag" text-anchor="end">CODE</text><text x="34" y="227" class="t-b" text-anchor="start">Builds the messages: system prompt, earlier turns, the question,</text><text x="34" y="247" class="t-b" text-anchor="start">every tool result. Repeats until a final tool; at most 40 tool calls.</text><path d="M130 278V296" class="ln" marker-end="url(#tm-arrow)"/><rect x="20" y="298" width="260" height="150" rx="10" class="b-llm"/><text x="34" y="323" class="t-h on-dark" text-anchor="start">Agent model call</text><text x="268" y="321" class="t-tag on-dark" text-anchor="end">LLM</text><text x="34" y="344" class="t-model on-dark" text-anchor="start">GPT-5.6 Luna</text><text x="34" y="364" class="t-b on-dark" text-anchor="start">Reads all the messages.</text><text x="34" y="384" class="t-b on-dark" text-anchor="start">Replies with tool calls and</text><text x="34" y="404" class="t-b on-dark" text-anchor="start">writes their arguments.</text><path d="M280 334H338" class="ln" marker-end="url(#tm-arrow)"/><text x="310" y="326" class="t-s" text-anchor="middle">calls</text><path d="M340 404H282" class="ln" marker-end="url(#tm-arrow)"/><text x="310" y="421" class="t-s" text-anchor="middle">results</text><rect x="340" y="298" width="300" height="170" rx="10" class="b-code"/><text x="354" y="323" class="t-h" text-anchor="start">Tools</text><text x="628" y="321" class="t-tag" text-anchor="end">CODE</text><text x="354" y="350" class="t-m" text-anchor="start">restate</text><text x="470" y="350" class="t-s" text-anchor="start">records the restatement</text><text x="354" y="376" class="t-m" text-anchor="start">search_schema</text><text x="470" y="376" class="t-s" text-anchor="start">finds tables and fields</text><text x="354" y="402" class="t-m" text-anchor="start">resolve_term</text><text x="470" y="402" class="t-s" text-anchor="start">matches words to values</text><text x="354" y="428" class="t-m" text-anchor="start">run_query</text><text x="470" y="428" class="t-s" text-anchor="start">validate, compile, run</text><text x="354" y="456" class="t-s" text-anchor="start">The LLM chose the tool and its arguments.</text><path d="M640 398H680" class="ln dash"/><rect x="680" y="298" width="300" height="190" rx="10" class="b-code"/><text x="694" y="323" class="t-h" text-anchor="start">resolve_term outcomes</text><rect x="694" y="336" width="104" height="20" rx="10" class="chip good"/><text x="746" y="350" class="t-chip" text-anchor="middle">resolved</text><text x="810" y="350" class="t-s" text-anchor="start">exact stored value</text><rect x="694" y="362" width="104" height="20" rx="10" class="chip pat"/><text x="746" y="376" class="t-chip" text-anchor="middle">fuzzy</text><text x="810" y="376" class="t-s" text-anchor="start">probably this value</text><rect x="694" y="388" width="104" height="20" rx="10" class="chip amb"/><text x="746" y="402" class="t-chip" text-anchor="middle">ambiguous</text><text x="810" y="402" class="t-s" text-anchor="start">several fit equally</text><rect x="694" y="414" width="104" height="20" rx="10" class="chip risk"/><text x="746" y="428" class="t-chip" text-anchor="middle">unresolvable</text><text x="810" y="428" class="t-s" text-anchor="start">nothing fits</text><rect x="694" y="440" width="104" height="20" rx="10" class="chip neu"/><text x="746" y="454" class="t-chip" text-anchor="middle">not free text</text><text x="810" y="454" class="t-s" text-anchor="start">codes, nothing to look up</text><text x="694" y="476" class="t-s" text-anchor="start">Ambiguous: may ask. Nothing fits: may abstain.</text><path d="M640 424H660V560H680" class="ln dash"/><rect x="680" y="510" width="300" height="122" rx="10" class="b-code"/><text x="694" y="535" class="t-h" text-anchor="start">Inside run_query</text><text x="694" y="560" class="t-m" text-anchor="start">validate  &gt;  compile  &gt;  run  &gt;  rows</text><text x="694" y="584" class="t-s" text-anchor="start">Invalid query: refused; the agent fixes it.</text><text x="694" y="604" class="t-s" text-anchor="start">Read only. The model sees the first 20 rows.</text><path d="M70 448V490H542" class="ln"/><text x="84" y="484" class="t-s" text-anchor="start">when done, a final tool:</text><path d="M70 490V508" class="ln" marker-end="url(#tm-arrow)"/><path d="M330 490V508" class="ln" marker-end="url(#tm-arrow)"/><path d="M542 490V508" class="ln" marker-end="url(#tm-arrow)"/><rect x="20" y="510" width="196" height="76" rx="10" class="b-code"/><text x="34" y="535" class="t-h" text-anchor="start">final_answer</text><text x="204" y="533" class="t-tag" text-anchor="end">CODE</text><text x="34" y="555" class="t-b" text-anchor="start">answers, then is checked</text><rect x="232" y="510" width="196" height="76" rx="10" class="b-code"/><text x="246" y="535" class="t-h" text-anchor="start">ask_user</text><text x="416" y="533" class="t-tag" text-anchor="end">CODE</text><text x="246" y="555" class="t-b" text-anchor="start">asks instead</text><text x="246" y="575" class="t-b" text-anchor="start">ends: clarifying</text><rect x="444" y="510" width="196" height="76" rx="10" class="b-code"/><text x="458" y="535" class="t-h" text-anchor="start">give_up</text><text x="628" y="533" class="t-tag" text-anchor="end">CODE</text><text x="458" y="555" class="t-b" text-anchor="start">stops with a reason</text><text x="458" y="575" class="t-b" text-anchor="start">ends: abstained or blocked</text><path d="M118 586V624" class="ln" marker-end="url(#tm-arrow)"/><rect x="20" y="626" width="300" height="142" rx="10" class="b-llm"/><text x="34" y="651" class="t-h on-dark" text-anchor="start">Verifier read-back</text><text x="308" y="649" class="t-tag on-dark" text-anchor="end">LLM</text><text x="34" y="672" class="t-model on-dark" text-anchor="start">GPT-5.6 Luna</text><text x="34" y="692" class="t-b on-dark" text-anchor="start">Describes the SQL in plain words.</text><text x="34" y="712" class="t-b on-dark" text-anchor="start">Never sees the question.</text><path d="M320 692H338" class="ln" marker-end="url(#tm-arrow)"/><rect x="340" y="626" width="300" height="142" rx="10" class="b-llm"/><text x="354" y="651" class="t-h on-dark" text-anchor="start">Verifier judge (version C)</text><text x="628" y="649" class="t-tag on-dark" text-anchor="end">LLM</text><text x="354" y="672" class="t-model on-dark" text-anchor="start">GPT-5.6 Luna</text><text x="354" y="692" class="t-b on-dark" text-anchor="start">Sees what the person typed, the</text><text x="354" y="712" class="t-b on-dark" text-anchor="start">restatement and resolved terms.</text><text x="354" y="732" class="t-b on-dark" text-anchor="start">Typed words win where they differ.</text><path d="M490 768V798" class="ln" marker-end="url(#tm-arrow)"/><rect x="20" y="800" width="620" height="92" rx="10" class="b-code"/><text x="34" y="825" class="t-h" text-anchor="start">Gate</text><text x="628" y="823" class="t-tag" text-anchor="end">CODE</text><text x="34" y="845" class="t-b" text-anchor="start">Holds the answer if a lookup found nothing, a lookup was ambiguous,</text><text x="34" y="865" class="t-b" text-anchor="start">or the verifier disagreed (it asks once per query). Otherwise lets it through.</text><path d="M118 892V928" class="ln" marker-end="url(#tm-arrow)"/><path d="M330 892V928" class="ln" marker-end="url(#tm-arrow)"/><path d="M542 892V928" class="ln" marker-end="url(#tm-arrow)"/><text x="126" y="916" class="t-s" text-anchor="start">through</text><text x="338" y="916" class="t-s" text-anchor="start">held, asks</text><text x="550" y="916" class="t-s" text-anchor="start">held</text><rect x="20" y="930" width="196" height="56" rx="10" class="b-soft"/><text x="34" y="955" class="t-h" text-anchor="start">answered</text><text x="34" y="976" class="t-s" text-anchor="start">the person gets the answer</text><rect x="232" y="930" width="196" height="56" rx="10" class="b-soft"/><text x="246" y="955" class="t-h" text-anchor="start">clarifying</text><text x="246" y="976" class="t-s" text-anchor="start">the person gets a question</text><rect x="444" y="930" width="196" height="56" rx="10" class="b-soft"/><text x="458" y="955" class="t-h" text-anchor="start">abstained</text><text x="458" y="976" class="t-s" text-anchor="start">‘nothing found’</text><rect x="680" y="676" width="300" height="200" rx="10" class="b-code"/><text x="694" y="701" class="t-h" text-anchor="start">How a turn ends</text><text x="694" y="730" class="t-m" text-anchor="start">answered</text><text x="790" y="730" class="t-s" text-anchor="start">the person got an answer</text><text x="694" y="758" class="t-m" text-anchor="start">clarifying</text><text x="790" y="758" class="t-s" text-anchor="start">a question back</text><text x="694" y="786" class="t-m" text-anchor="start">abstained</text><text x="790" y="786" class="t-s" text-anchor="start">‘nothing in the data fits’</text><text x="694" y="814" class="t-m" text-anchor="start">blocked</text><text x="790" y="814" class="t-s" text-anchor="start">cannot be written as a query</text><text x="694" y="842" class="t-m" text-anchor="start">failed</text><text x="790" y="842" class="t-s" text-anchor="start">an error, or 40 tool calls used</text><rect x="10" y="1010" width="980" height="62" rx="12" class="b-soft"/><text x="500" y="1036" class="t-h" text-anchor="middle">LLM calls per turn</text><text x="500" y="1058" class="t-s" text-anchor="middle">agent: one per pass of the loop  +  verifier: 2 (read-back and judge)</text></svg></div>
+<figcaption><strong>Figure 1. One turn through the NL-to-SQL agent.</strong></figcaption>
+</figure>
+
+<p><em>The agent uses tools to look up schema and stored values, then submits a structured query that the application validates, compiles, and runs. The verifier describes the SQL without seeing the request. In the configuration shown (C), the judge compares that description with both the typed request and the agent’s restatement, giving priority to the typed wording.</em></p>
+<p>Take the request “Black mountain bikes under $1,000.” The agent looks up how the database represents product color, subcategory, and price. It uses those fields to build a structured query for black Mountain Bikes with a list price below $1,000. The application validates the query, compiles it to SQL, and runs it. The verifier then describes what the SQL actually does. If the query leaves out the price limit, that description gives the judge a chance to spot the omission. Whether the judge catches it depends on whether the request it sees still contains the price limit.</p>
+</section>
+<section class="sec" id="evaluation-design"><h2>Evaluation design</h2>
+<p>The study compared three versions of the judge. Version A saw the agent’s restatement. Version B saw the conversation as typed, including earlier turns for follow-up questions. Version C saw both, with the typed wording taking precedence wherever they differed.</p>
+<p>Each version judged the same saved query descriptions twice. Generating fresh queries for each version could have changed what the agent looked up or what query it built. Reusing the descriptions held those steps fixed so the comparison could focus on what the judge saw.</p>
+<p>The evaluation used two sets of cases. The first contained 78 controlled cases built from 12 source questions. In 26 cases, the query and restatement were both correct. In another 26, the query contained an error and the restatement kept the original meaning. In the final 26, the same error appeared in both the query and the restatement. This setup tested whether a judge could catch an error already present in the text it was checking against. Two judge models evaluated the same saved query descriptions.</p>
+<p>The second set contained 82 holdout questions across two rounds. The agent answered them live, and candidates that reached the verifier were saved for replay. This part of the study measured how often each version accepted an incorrect candidate or objected to one that would have passed grading.</p>
+</section>
+<section class="sec" id="results"><h2>Results</h2>
+<p>When the query and the restatement shared an error, the original judge rarely objected. Showing the judge the typed request recovered most of those errors. Showing both texts caught slightly more in each model.</p>
+<div class="tbl"><table><thead><tr><th>Judge input</th><th>GPT-5.6 Luna</th><th>Claude Sonnet 5.5</th></tr></thead><tbody><tr><td>A. Restatement only</td><td>3/52</td><td>4/52</td></tr><tr><td>B. Typed request only</td><td>41/52</td><td>50/52</td></tr><tr><td>C. Both</td><td>43/52</td><td>52/52</td></tr></tbody></table></div>
+<p><em>Objections to planted errors shared by the query and the restatement. Each of the 26 cases was judged twice per version and model.</em></p>
+<p>When the error was in the query alone, A and C caught the same number of errors for each model. All three versions accepted every correct control and paraphrase. One planted omission happened to leave the result unchanged on this database. Excluding that case left the same pattern.</p>
+<p>On the holdout replay, C objected less often than A to candidates that would have passed grading. Both accepted the same total number of incorrect candidates across the two rounds. The tie came from two cases that went in opposite directions.</p>
+<div class="tbl"><table><thead><tr><th>Judge input</th><th>Incorrect candidates accepted</th><th>Objections to candidates that passed grading</th></tr></thead><tbody><tr><td>A. Restatement only</td><td>9/30</td><td>10/62</td></tr><tr><td>B. Typed request only</td><td>8/30</td><td>6/62</td></tr><tr><td>C. Both</td><td>9/30</td><td>4/62</td></tr></tbody></table></div>
+<p><em>Counts are judge decisions across two replay passes. The same 15 incorrect candidates and 31 candidates that passed grading were judged by each version.</em></p>
+<p>In the first round, C rejected an incorrect query that A accepted. In the second, C accepted a query that A rejected. The question asked for products under 100 in stock, but the query only sorted products by stock and applied no cutoff. C accepted it in both passes. The example shows how a judge can see the original wording and still miss a condition the query fails to enforce.</p>
+</section>
+<section class="sec" id="discussion"><h2>Discussion</h2>
+<p>Giving the judge the typed request helps when the agent changes or drops a condition in its restatement. The holdout runs also exposed failures that require different fixes. In one case, the database query grouped customers by name, merging three different people named Jon Xu. The description shown to the judge did not reveal that grouping behavior. In two other cases, the agent used the wrong field to decide which products were discontinued and reported “nothing found.” Those turns ended before verification.</p>
+<p>These failures point to different places to intervene. Grouping by customer ID would keep people with the same name separate. Defining “discontinued” would give the agent the business rule it needs. Checking “nothing found” responses would give the verifier a chance to challenge those answers before they reach the person.</p>
+</section>
+<section class="sec" id="limitations"><h2>Limitations</h2>
+<p>The study used one database and one agent model. The planted tests changed one condition at a time. They show how the verifier behaves when the query and restatement share an error, but they do not establish how often that happens in ordinary use. The second model was tested as a judge on the planted cases only.</p>
+<p>The holdout comparison included just 15 incorrect candidates. Each version judged saved queries, so the results measure how the judge responded to the same query under different inputs. A live comparison would also capture what happens after the agent asks a follow-up. Finally, grading used one database snapshot. A query can return the expected result on that snapshot even when it leaves out a condition the person asked for.</p>
+</section>
+<section class="sec" id="conclusion"><h2>Conclusion</h2>
+<p>The original request matters because it gives the verifier a way to check the agent’s interpretation against what the person actually asked. On the planted tests, that made errors visible that a judge reading only the restatement usually missed. On the holdout replay, showing both texts reduced objections to queries that passed grading, while the total number of incorrect queries accepted stayed the same. A live comparison on another database would test whether those findings carry over to new questions and to conversations that continue after a clarification.</p>
+</section>
+    </article>
+  </div>
+  <footer>© Copyright 2026 Sairaj Jadhav · <a href="mailto:sairaj.jadhav812@gmail.com">sairaj.jadhav812@gmail.com</a></footer>
+</main>
+
+<script src="../../js/theme.js"></script>
+<script>
+(function () {
+  var links = Array.prototype.slice.call(document.querySelectorAll('.toc a'));
+  var secs = links.map(function (a) { return document.querySelector(a.getAttribute('href')); });
+  function mark() {
+    var cur = 0;
+    secs.forEach(function (s, i) { if (s && s.getBoundingClientRect().top < 120) cur = i; });
+    links.forEach(function (a, i) { a.classList.toggle('on', i === cur); });
+  }
+  addEventListener('scroll', mark, { passive: true });
+  mark();
+})();
+</script>
+</body>
+</html>
