@@ -12,12 +12,5 @@
     try { localStorage.setItem('theme', next); } catch (e) {}
     sync();
   });
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
-    var saved = null;
-    try { saved = localStorage.getItem('theme'); } catch (err) {}
-    if (saved) return;
-    root.setAttribute('data-theme', e.matches ? 'dark' : 'light');
-    sync();
-  });
   sync();
 })();

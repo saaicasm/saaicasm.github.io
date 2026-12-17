@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sairaj Jadhav</title>
 <meta name="description" content="Sairaj Jadhav, Backend and AI Engineer.">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="dark light">
 <link rel="icon" href="img/favicon.png">
 <script>
 (function () {
   var t = null;
   try { t = localStorage.getItem('theme'); } catch (e) {}
-  if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  if (t !== 'light' && t !== 'dark') t = 'dark';
   document.documentElement.setAttribute('data-theme', t);
 })();
 </script>
@@ -91,6 +91,12 @@ h2#projects{clear:both;margin:clamp(64px,9vw,96px) 0 20px}
       <div class="card-foot"><a class="btn" href="https://agent-soup-production.up.railway.app" target="_blank" rel="noopener noreferrer">Demo</a><a class="btn" href="blog/nl2sql/index.html" target="_blank" rel="noopener noreferrer">Write-up</a></div>
     </article>
     <article class="card">
+      <span class="card-title">Content-Based Image Retrieval</span>
+      <p>Faster SIFT matching. Research at Cal Poly Pomona.</p>
+      <div class="stack"><img src="icons/python.svg" alt="Python" title="Python" width="18" height="18"><img src="icons/google-cloud.svg" alt="Google Cloud" title="Google Cloud" width="18" height="18"></div>
+      <div class="card-foot"><a class="btn" href="blog/cbir-sift/index.html" target="_blank" rel="noopener noreferrer">Write-up</a><a class="btn" href="https://scholarworks.calstate.edu/downloads/kh04dx519" target="_blank" rel="noopener noreferrer">PDF</a><a class="btn" href="https://scholarworks.calstate.edu/concern/projects/0v8387276" target="_blank" rel="noopener noreferrer">ScholarWorks</a></div>
+    </article>
+    <article class="card">
       <div class="card-head"><span class="card-title">Skigo</span><span class="status">live</span></div>
       <p>Makes AI-generated code reviewable.</p>
       <div class="stack"><img src="icons/go.svg" alt="Go" title="Go" width="18" height="18"><img src="icons/git.svg" alt="Git" title="Git" width="18" height="18"><img src="icons/github-actions.svg" alt="GitHub Actions" title="GitHub Actions" width="18" height="18"></div>
@@ -102,16 +108,11 @@ h2#projects{clear:both;margin:clamp(64px,9vw,96px) 0 20px}
       <div class="stack"><img src="icons/go.svg" alt="Go" title="Go" width="18" height="18"><img src="icons/typescript.svg" alt="TypeScript" title="TypeScript" width="18" height="18"><img src="icons/react.svg" alt="React" title="React" width="18" height="18"><img src="icons/tailwind-css.svg" alt="Tailwind CSS" title="Tailwind CSS" width="18" height="18"><img src="icons/postgresql.svg" alt="PostgreSQL" title="PostgreSQL" width="18" height="18"><img src="icons/docker.svg" alt="Docker" title="Docker" width="18" height="18"><img src="icons/vite.svg" alt="Vite" title="Vite" width="18" height="18"><img src="icons/github-actions.svg" alt="GitHub Actions" title="GitHub Actions" width="18" height="18"><img src="icons/grafana.svg" alt="Grafana" title="Grafana" width="18" height="18"><img src="icons/prometheus.svg" alt="Prometheus" title="Prometheus" width="18" height="18"></div>
       <div class="card-foot split"><a class="btn" href="#" target="_blank" rel="noopener noreferrer">Write-up</a><span class="note">Built at Soffa Electric</span></div>
     </article>
-    <article class="card">
-      <span class="card-title">Content-Based Image Retrieval</span>
-      <p>Faster SIFT matching. Research at Cal Poly Pomona.</p>
-      <div class="stack"><img src="icons/python.svg" alt="Python" title="Python" width="18" height="18"><img src="icons/google-cloud.svg" alt="Google Cloud" title="Google Cloud" width="18" height="18"></div>
-      <div class="card-foot"><a class="btn" href="https://scholarworks.calstate.edu/downloads/kh04dx519" target="_blank" rel="noopener noreferrer">PDF</a><a class="btn" href="https://scholarworks.calstate.edu/concern/projects/0v8387276" target="_blank" rel="noopener noreferrer">ScholarWorks</a></div>
-    </article>
   </div>
 
   <h2 id="writing">writing</h2>
   <div class="list">
+    <div class="row"><span class="tag">CBIR</span><div><a class="row-title" href="blog/cbir-sift/index.html" target="_blank" rel="noopener noreferrer">Content-Based Image Retrieval with SIFT and Partial Processing Design</a><div class="row-sub">M.S. project report, Cal Poly Pomona</div></div></div>
     <div class="row"><span class="tag">NL2SQL</span><div><a class="row-title" href="blog/nl2sql/index.html" target="_blank" rel="noopener noreferrer">Evaluation of an NL-to-SQL agent</a></div></div>
     <div class="row"><span class="tag">Skigo</span><div><a class="row-title" href="#" target="_blank" rel="noopener noreferrer">Post title</a><div class="row-sub">Mon YYYY</div></div></div>
     <div class="row"><span class="tag">Evals</span><div><a class="row-title" href="#" target="_blank" rel="noopener noreferrer">Post title</a><div class="row-sub">Mon YYYY</div></div></div>
